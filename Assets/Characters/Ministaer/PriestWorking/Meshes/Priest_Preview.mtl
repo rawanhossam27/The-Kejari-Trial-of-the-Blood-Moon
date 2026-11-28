@@ -1,0 +1,3 @@
+newmtl Priest_Preview
+Kd 1 1 1
+map_Kd ../Textures/Priest_BaseColor.png

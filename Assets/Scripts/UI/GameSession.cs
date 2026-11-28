@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Scene-level continue for the prototype. Remembers the last legitimately reached scene in
 /// PlayerPrefs. Level 2 and the Recovery Room are stored only after Level 1 is completed.
-/// It does not restore position, health, or story flags from a previous application launch.
+/// Moon Palace narrative milestones are saved separately. Position and health are session-only.
 /// </summary>
 public static class GameSession
 {
@@ -26,6 +26,50 @@ public static class GameSession
     const string LastSceneKey = "kejari.lastScene";
 
     const string Level1CompleteKey = "kejari.level1Complete";
+    const string BloodOathCheckpointKey = "kejari.bloodOathCompleted";
+    const string MoonPalaceProgressKey = "kejari.moonPalaceProgress";
+    // Keep this order stable because the persisted value is a bit mask.
+    static readonly string[] MoonPalaceMilestones =
+    {
+        StoryStateManager.Flags.MoonPalaceRaihnMet,
+        StoryStateManager.Flags.MoonPalaceSeranaMet,
+        StoryStateManager.Flags.MoonPalaceIvanMet,
+        StoryStateManager.Flags.KejariDecreeRead,
+        StoryStateManager.Flags.FinalAnnouncementHeard
+    };
+
+    public static bool HasBloodOathCheckpoint => PlayerPrefs.GetInt(BloodOathCheckpointKey, 0) == 1;
+
+    public static void SaveBloodOathCheckpoint()
+    {
+        PlayerPrefs.SetInt(BloodOathCheckpointKey, 1);
+        PlayerPrefs.Save();
+    }
+
+    public static void SaveMoonPalaceMilestone(string flag)
+    {
+        int index = System.Array.IndexOf(MoonPalaceMilestones, flag);
+        if (index < 0)
+            return;
+
+        int saved = PlayerPrefs.GetInt(MoonPalaceProgressKey);
+        int updated = saved | (1 << index);
+        if (updated == saved)
+            return;
+
+        PlayerPrefs.SetInt(MoonPalaceProgressKey, updated);
+        PlayerPrefs.Save();
+    }
+
+    public static void RestoreMoonPalaceMilestones(StoryStateManager story)
+    {
+        int saved = PlayerPrefs.GetInt(MoonPalaceProgressKey);
+        for (int i = 0; i < MoonPalaceMilestones.Length; i++)
+        {
+            if ((saved & (1 << i)) != 0)
+                story.SetFlag(MoonPalaceMilestones[i], true);
+        }
+    }
 
     /// <summary>
     /// Where Play starts a new game. Always Moon Palace. Level 2 is not on the menu.
@@ -48,6 +92,8 @@ public static class GameSession
             ObjectiveManager.Instance.ResetProgress();
 
         PlayerPrefs.SetInt(Level1CompleteKey, 0);
+        PlayerPrefs.DeleteKey(BloodOathCheckpointKey);
+        PlayerPrefs.DeleteKey(MoonPalaceProgressKey);
         PlayerPrefs.DeleteKey(LastSceneKey);
         PlayerPrefs.Save();
         Load(MoonPalaceScene);
@@ -55,8 +101,7 @@ public static class GameSession
 
     /// <summary>
     /// Saves the Level 1 unlock and moves the player to the Blood Moon Trial.
-    /// Call this from the future Level 1 completion event. This method does not decide
-    /// when Level 1 is finished, and nothing calls it on entering Moon Palace.
+    /// Called by the Moon Palace exit once the narrative requirements are met.
     /// </summary>
     public static void CompleteLevel1()
     {
@@ -67,7 +112,7 @@ public static class GameSession
         if (SceneManager.GetActiveScene().name == TrialScene)
             return;
 
-        SceneTransitionController.Ensure().TransitionTo(TrialScene);
+        SceneTransitionController.Ensure().TransitionTo(TrialScene, revealOnArrival: true);
     }
 
     public static void Continue()

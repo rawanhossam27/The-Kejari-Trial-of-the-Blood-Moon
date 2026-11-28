@@ -28,6 +28,8 @@ public class DialogueManager : MonoBehaviour
     /// <summary>The conversation that just finished. Raised after its completion flags are written.</summary>
     public event Action<DialogueData> ConversationFinished;
 
+    public event Action<DialogueLine> LineShown;
+
     public static DialogueManager Instance { get; private set; }
 
     public bool IsRunning => active != null;
@@ -191,6 +193,7 @@ public class DialogueManager : MonoBehaviour
         autoAdvanceRemaining = -1f;
         DialogueLine line = active.lines[index];
         ui.ShowLine(line.speakerName, line.portrait, line.text);
+        LineShown?.Invoke(line);
     }
 
     void ShowCurrentChoices()

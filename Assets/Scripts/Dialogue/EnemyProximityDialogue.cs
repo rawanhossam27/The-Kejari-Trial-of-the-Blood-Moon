@@ -12,6 +12,9 @@ public class EnemyProximityDialogue : MonoBehaviour
     [SerializeField, Min(0.2f)] float radius = 2.6f;
     [SerializeField, Min(1f)] float turnDegreesPerSecond = 140f;
     [SerializeField, Min(0.5f)] float readableSeconds = 3.2f;
+    [SerializeField] bool facePlayer = true;
+    [SerializeField] string requiredFlag;
+    [SerializeField] string completedFlag;
 
     bool played;
     bool inside;
@@ -36,7 +39,7 @@ public class EnemyProximityDialogue : MonoBehaviour
         offset.y = 0f;
         inside = offset.sqrMagnitude <= radius * radius;
 
-        if (inside && offset.sqrMagnitude > 0.0001f)
+        if (facePlayer && inside && offset.sqrMagnitude > 0.0001f)
             Face(offset);
 
         if (played || !inside || !CanStart())
@@ -58,6 +61,12 @@ public class EnemyProximityDialogue : MonoBehaviour
     bool CanStart()
     {
         if (conversation == null || conversation.lines == null || conversation.lines.Length == 0)
+            return false;
+
+        StoryStateManager story = StoryStateManager.Instance;
+        if (!string.IsNullOrEmpty(requiredFlag) && (story == null || !story.IsFlagSet(requiredFlag)))
+            return false;
+        if (!string.IsNullOrEmpty(completedFlag) && story != null && story.IsFlagSet(completedFlag))
             return false;
 
         DialogueManager dialogue = DialogueManager.Instance;

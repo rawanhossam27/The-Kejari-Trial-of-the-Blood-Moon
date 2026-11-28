@@ -13,6 +13,8 @@ public class ObjectiveManager : MonoBehaviour
 {
     [Tooltip("Played in order. A later objective waits until every earlier one is finished and its own flags are set.")]
     [SerializeField] ObjectiveData[] sequence = Array.Empty<ObjectiveData>();
+    [Tooltip("Keep this tracker in its scene and leave the persistent objective manager alone.")]
+    [SerializeField] bool sceneLocal;
 
     readonly HashSet<string> completed = new HashSet<string>();
 
@@ -33,12 +35,19 @@ public class ObjectiveManager : MonoBehaviour
 
     public ObjectiveData Current => current;
 
+    public bool IsSceneLocal => sceneLocal;
+
     public bool IsCurrentComplete => current != null && completed.Contains(IdOf(current));
 
     public IReadOnlyList<ObjectiveData> Sequence => sequence;
 
+    bool OwnsProgress => sceneLocal || Instance == this;
+
     void Awake()
     {
+        if (sceneLocal)
+            return;
+
         if (Instance != null && Instance != this)
         {
             if (Instance.gameObject == gameObject)
@@ -56,7 +65,7 @@ public class ObjectiveManager : MonoBehaviour
 
     void OnEnable()
     {
-        if (Instance != this || !StoryStateManager.Exists)
+        if (!OwnsProgress || !StoryStateManager.Exists)
             return;
 
         StoryStateManager.Instance.FlagChanged += HandleFlagChanged;
@@ -64,7 +73,7 @@ public class ObjectiveManager : MonoBehaviour
 
     void Start()
     {
-        if (Instance != this)
+        if (!OwnsProgress)
             return;
 
         // OnEnable can run before StoryStateManager's Awake if this object is created first.
@@ -113,7 +122,7 @@ public class ObjectiveManager : MonoBehaviour
     /// </summary>
     public bool Activate(ObjectiveData objective)
     {
-        if (Instance != this || objective == null || IsCompleted(objective) || !PrerequisitesMet(objective))
+        if (!OwnsProgress || objective == null || IsCompleted(objective) || !PrerequisitesMet(objective))
             return false;
 
         if (current != null && current != objective && !IsCurrentComplete)
@@ -129,7 +138,7 @@ public class ObjectiveManager : MonoBehaviour
     /// <summary>Finishes the current objective, then moves to the next one in the sequence whose flags are set.</summary>
     public bool CompleteCurrent()
     {
-        if (Instance != this || current == null || IsCurrentComplete)
+        if (!OwnsProgress || current == null || IsCurrentComplete)
             return false;
 
         completed.Add(IdOf(current));
@@ -145,7 +154,7 @@ public class ObjectiveManager : MonoBehaviour
     /// </summary>
     public bool Replace(ObjectiveData next)
     {
-        if (Instance != this || next == null || IsCompleted(next) || !PrerequisitesMet(next))
+        if (!OwnsProgress || next == null || IsCompleted(next) || !PrerequisitesMet(next))
             return false;
 
         if (current == next)
@@ -158,7 +167,7 @@ public class ObjectiveManager : MonoBehaviour
     /// <summary>Clears the current objective and every completion. The next evaluation starts the sequence again.</summary>
     public void ResetProgress()
     {
-        if (Instance != this)
+        if (!OwnsProgress)
             return;
 
         completed.Clear();
@@ -168,7 +177,7 @@ public class ObjectiveManager : MonoBehaviour
 
     void HandleFlagChanged(string flagId, bool value)
     {
-        if (Instance != this)
+        if (!OwnsProgress)
             return;
 
         if (!value && !AnyInitialFlagSet())

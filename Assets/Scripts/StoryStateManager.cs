@@ -25,6 +25,16 @@ public class StoryStateManager : MonoBehaviour
     {
         public const string OrayaIntroduced = "orayaIntroduced";
         public const string KejariExplained = "kejariExplained";
+        public const string BloodOathExplained = "bloodOathExplained";
+        public const string BloodOathAccepted = "bloodOathAccepted";
+        public const string BloodOathCompleted = "bloodOathCompleted";
+        public const string MoonPalaceExplorationReady = "moonPalaceExplorationReady";
+        public const string MoonPalaceRaihnMet = "moonPalaceRaihnMet";
+        public const string MoonPalaceSeranaMet = "moonPalaceSeranaMet";
+        public const string MoonPalaceIvanMet = "moonPalaceIvanMet";
+        public const string KejariDecreeRead = "kejariDecreeRead";
+        public const string FinalAnnouncementHeard = "finalAnnouncementHeard";
+        public const string BloodMoonTrialEntered = "bloodMoonTrialEntered";
         public const string RaihnEncountered = "raihnEncountered";
         public const string TrialStarted = "trialStarted";
         public const string AlphaIdentified = "alphaIdentified";
@@ -49,6 +59,9 @@ public class StoryStateManager : MonoBehaviour
     {
         Flags.OrayaIntroduced,
         Flags.KejariExplained,
+        Flags.BloodOathExplained,
+        Flags.BloodOathAccepted,
+        Flags.BloodOathCompleted,
         Flags.RaihnEncountered,
         Flags.TrialStarted,
         Flags.AlphaIdentified,

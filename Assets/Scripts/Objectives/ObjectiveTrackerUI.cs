@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -25,6 +26,12 @@ public class ObjectiveTrackerUI : MonoBehaviour
     ObjectiveData banner;
     float bannerUntil;
     bool built;
+
+    const float PanelWidth = 484f;
+    const float TextInset = 22f;
+    const float TitleTop = 36f;
+    const float TextGap = 2f;
+    const float BottomPadding = 12f;
 
     static readonly Color PanelColor = new Color(0.06f, 0.035f, 0.05f, 0.94f);
     static readonly Color FrameColor = new Color(0.56f, 0.42f, 0.67f, 0.95f);
@@ -91,6 +98,12 @@ public class ObjectiveTrackerUI : MonoBehaviour
         }
 
         bool visible = banner != null || (manager != null && manager.Current != null);
+        // A return from the arena can leave its persistent tracker alive beside Moon Palace's tracker.
+        if (manager != null && !manager.IsSceneLocal && SceneManager.GetActiveScene().name == GameSession.MoonPalaceScene)
+        {
+            group.alpha = 0f;
+            return;
+        }
         if (entry != null && !entry.IsComplete)
             visible = false;
 
@@ -144,8 +157,32 @@ public class ObjectiveTrackerUI : MonoBehaviour
         title.color = completed ? KickerColor : TitleColor;
         body.text = objective.description ?? string.Empty;
         indexLabel.text = IndexText(objective);
+        FitText();
         if (!completed && frame != null)
             frame.color = FrameColor;
+    }
+
+    void FitText()
+    {
+        float width = PanelWidth - 2f * TextInset;
+        float titleHeight = Mathf.Ceil(title.GetPreferredValues(title.text, width, 0f).y);
+        float bodyTop = TitleTop + titleHeight + TextGap;
+        float bodyHeight = Mathf.Ceil(body.GetPreferredValues(body.text, width, 0f).y);
+        PlaceText(title.rectTransform, TitleTop, titleHeight);
+        PlaceText(body.rectTransform, bodyTop, bodyHeight);
+
+        float height = Mathf.Max(116f, bodyTop + bodyHeight + BottomPadding);
+        panelRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        frame.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + 16f);
+    }
+
+    static void PlaceText(RectTransform rect, float top, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.offsetMin = new Vector2(TextInset, -top - height);
+        rect.offsetMax = new Vector2(-TextInset, -top);
     }
 
     string IndexText(ObjectiveData objective)
@@ -204,11 +241,11 @@ public class ObjectiveTrackerUI : MonoBehaviour
 
         var frameImage = CreateImage("Frame", canvasObject.transform, sprite, FrameColor);
         frame = frameImage;
-        PlaceTopCenter(frameImage.rectTransform, new Vector2(500f, 132f), new Vector2(0f, -28f));
+        PlaceTopCenter(frameImage.rectTransform, new Vector2(PanelWidth + 16f, 132f), new Vector2(0f, -28f));
 
         var panel = CreateImage("Panel", canvasObject.transform, sprite, PanelColor);
         panelRect = panel.rectTransform;
-        PlaceTopCenter(panelRect, new Vector2(484f, 116f), new Vector2(0f, -36f));
+        PlaceTopCenter(panelRect, new Vector2(PanelWidth, 116f), new Vector2(0f, -36f));
 
         kicker = CreateText("Kicker", panelRect, font, 16, KickerColor, FontStyles.SmallCaps);
         var kickerRect = kicker.rectTransform;
@@ -229,20 +266,10 @@ public class ObjectiveTrackerUI : MonoBehaviour
         indexRect.anchoredPosition = new Vector2(-18f, -12f);
 
         title = CreateText("Title", panelRect, font, 26, TitleColor, FontStyles.SmallCaps);
-        var titleRect = title.rectTransform;
-        titleRect.anchorMin = new Vector2(0f, 1f);
-        titleRect.anchorMax = new Vector2(1f, 1f);
-        titleRect.pivot = new Vector2(0f, 1f);
-        titleRect.offsetMin = new Vector2(22f, -72f);
-        titleRect.offsetMax = new Vector2(-22f, -36f);
+        title.alignment = TextAlignmentOptions.TopLeft;
 
         body = CreateText("Body", panelRect, font, 18, BodyColor, FontStyles.Normal);
         body.alignment = TextAlignmentOptions.TopLeft;
-        var bodyRect = body.rectTransform;
-        bodyRect.anchorMin = new Vector2(0f, 0f);
-        bodyRect.anchorMax = new Vector2(1f, 1f);
-        bodyRect.offsetMin = new Vector2(22f, 12f);
-        bodyRect.offsetMax = new Vector2(-22f, -74f);
     }
 
     static Image CreateImage(string name, Transform parent, Sprite sprite, Color color)
@@ -269,7 +296,7 @@ public class ObjectiveTrackerUI : MonoBehaviour
         text.fontStyle = style;
         text.raycastTarget = false;
         text.textWrappingMode = TextWrappingModes.Normal;
-        text.overflowMode = TextOverflowModes.Ellipsis;
+        text.overflowMode = TextOverflowModes.Overflow;
         return text;
     }
 

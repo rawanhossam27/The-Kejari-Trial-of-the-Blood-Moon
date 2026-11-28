@@ -66,7 +66,7 @@ public class SceneTransitionController : MonoBehaviour
     /// Fades to black, then loads <paramref name="sceneName"/>.
     /// A second call while a fade is running does nothing.
     /// </summary>
-    public void TransitionTo(string sceneName)
+    public void TransitionTo(string sceneName, bool revealOnArrival = false)
     {
         if (IsTransitioning || string.IsNullOrEmpty(sceneName))
             return;
@@ -74,7 +74,7 @@ public class SceneTransitionController : MonoBehaviour
         if (running != null)
             StopCoroutine(running);
 
-        running = StartCoroutine(FadeAndLoad(sceneName));
+        running = StartCoroutine(FadeAndLoad(sceneName, revealOnArrival));
     }
 
     /// <summary>
@@ -120,7 +120,7 @@ public class SceneTransitionController : MonoBehaviour
         }
     }
 
-    IEnumerator FadeAndLoad(string sceneName)
+    IEnumerator FadeAndLoad(string sceneName, bool revealOnArrival)
     {
         IsTransitioning = true;
         float duration = 0.9f;
@@ -147,7 +147,20 @@ public class SceneTransitionController : MonoBehaviour
         while (!load.isDone)
             yield return null;
 
-        SetReveal(0f, 1f);
+        if (revealOnArrival)
+        {
+            const float revealDuration = 0.45f;
+            for (float revealElapsed = 0f; revealElapsed < revealDuration; revealElapsed += Time.deltaTime)
+            {
+                SetReveal(1f, 1f - Mathf.SmoothStep(0f, 1f, revealElapsed / revealDuration));
+                yield return null;
+            }
+            SetReveal(1f, 0f);
+        }
+        else
+        {
+            SetReveal(0f, 1f);
+        }
         IsTransitioning = false;
         running = null;
     }
