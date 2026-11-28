@@ -29,10 +29,16 @@ public class Damageable : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
+        TakeDamage(amount, true);
+    }
+
+    public void TakeDamage(float amount, bool applyDamageTakenScale)
+    {
         if (!AcceptsDamage || IsDefeated || amount <= 0f)
             return;
 
-        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount * damageTakenScale);
+        float scale = applyDamageTakenScale ? damageTakenScale : 1f;
+        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount * scale);
         Hit?.Invoke();
         HealthChanged?.Invoke(CurrentHealth, maxHealth);
         if (IsDefeated)

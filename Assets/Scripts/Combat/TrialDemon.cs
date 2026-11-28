@@ -57,7 +57,8 @@ public class TrialDemon : MonoBehaviour
         if (role == TrialDemonRole.Alpha || health == null || health.IsDefeated)
             return;
 
-        health.TakeDamage(1000000f);
+        health.AcceptsDamage = true;
+        health.TakeDamage(health.CurrentHealth, false);
     }
 
     void HandleAggro()

@@ -25,10 +25,18 @@ MonoBehaviour:
     choices:
     - text: Then we last longer if we do not waste the fight on each other.
       nextLine: 2
-      flags: []
+      flags:
+      - flagId: allianceDecisionMade
+        value: 1
+      - flagId: allianceAccepted
+        value: 1
     - text: Keep your distance. I did not come here for an ally.
       nextLine: 3
-      flags: []
+      flags:
+      - flagId: allianceDecisionMade
+        value: 1
+      - flagId: allianceAccepted
+        value: 0
   - speakerName: Raihn
     portrait: {fileID: 0}
     text: Sensible. When the others come for you, I will be at your side. Do the same for me.

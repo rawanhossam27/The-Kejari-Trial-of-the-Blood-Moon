@@ -9,11 +9,13 @@ public class EnemyAttackWindow : StateMachineBehaviour
     [Range(0f, 1f)] public float openAt = 0.4f;
     [Range(0f, 1f)] public float closeAt = 0.62f;
 
-    bool open;
+    bool opened;
+    bool closed;
 
     public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        open = false;
+        opened = false;
+        closed = false;
         var combat = animator.GetComponent<EnemyCombatant>();
         if (combat != null)
             combat.NotifyAttackStarted();
@@ -29,15 +31,15 @@ public class EnemyAttackWindow : StateMachineBehaviour
         if (time > 1f)
             time = 1f;
 
-        if (!open && time >= openAt)
+        if (!opened && time >= openAt)
         {
-            open = true;
+            opened = true;
             combat.OpenHitWindow();
         }
 
-        if (open && time >= closeAt)
+        if (opened && !closed && time >= closeAt)
         {
-            open = false;
+            closed = true;
             combat.CloseHitWindow();
         }
     }

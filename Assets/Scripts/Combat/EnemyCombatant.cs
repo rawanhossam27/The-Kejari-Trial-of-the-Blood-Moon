@@ -11,6 +11,7 @@ public class EnemyCombatant : MonoBehaviour
     [SerializeField] Damageable health;
     [SerializeField] EnemyAnimationDriver animationDriver;
     [SerializeField] Transform hitOrigin;
+    [SerializeField] Damageable opponent;
     [SerializeField, Min(0.5f)] float aggroRadius = 12f;
     [SerializeField, Min(0.5f)] float attackRadius = 4.4f;
     [SerializeField, Min(0.5f)] float runDistance = 7f;
@@ -24,12 +25,14 @@ public class EnemyCombatant : MonoBehaviour
     [SerializeField, Min(0f)] float hitStun = 0.35f;
     [SerializeField] float aimHeight = 1.1f;
     [SerializeField] bool dormant = true;
+    [SerializeField] bool aggroOnAwaken = true;
     [SerializeField, Min(0f)] float awakenGrace = 1.7f;
     [SerializeField, Min(0f)] float approachBeforeBite = 1.1f;
 
     readonly Collider[] overlap = new Collider[16];
 
     OrayaMovement player;
+    Collider opponentBody;
     float spawnHeight;
     float nextAttackTime;
     float stunUntil;
@@ -48,6 +51,7 @@ public class EnemyCombatant : MonoBehaviour
     public bool IsDormant => dormant;
     public bool IsWaking => !dormant && Time.time < wakeUntil;
     public float AttackRadius => attackRadius;
+    public Damageable AssignedOpponent => opponent;
     public event Action AggroStarted;
 
     void Awake()
@@ -69,6 +73,8 @@ public class EnemyCombatant : MonoBehaviour
         }
 
         player = FindAnyObjectByType<OrayaMovement>();
+        if (opponent != null)
+            opponentBody = opponent.GetComponent<Collider>();
         spawnHeight = transform.position.y;
     }
 
@@ -136,8 +142,8 @@ public class EnemyCombatant : MonoBehaviour
 
         if (Time.time < wakeUntil)
         {
-            if (player != null && CanEngage())
-                Face(player.transform.position, deltaTime, 0.4f);
+            if (CanEngage())
+                Face(TargetPosition(), deltaTime, 0.4f);
             SetMove(0f, true);
             return;
         }
@@ -145,17 +151,19 @@ public class EnemyCombatant : MonoBehaviour
         if (!roused)
         {
             roused = true;
-            aggro = true;
-            AggroStarted?.Invoke();
+            if (aggroOnAwaken)
+                BeginAggro();
         }
 
         if (!CanEngage())
         {
+            if (opponent != null && opponent.IsDefeated)
+                aggro = false;
             SetMove(0f, aggro);
             return;
         }
 
-        Vector3 target = player.transform.position;
+        Vector3 target = TargetPosition();
         float distance = FlatDistance(target);
         if (!aggro)
         {
@@ -184,7 +192,9 @@ public class EnemyCombatant : MonoBehaviour
             return;
         }
 
-        if (distance <= attackRadius)
+        // A clamped step can leave the duelists a float rounding error outside their reach.
+        float rangeTolerance = opponent != null ? 0.025f : 0f;
+        if (distance <= attackRadius + rangeTolerance)
         {
             SetMove(0f, true);
             if (Time.time >= nextAttackTime)
@@ -193,9 +203,12 @@ public class EnemyCombatant : MonoBehaviour
         }
 
         float speed = distance > runDistance ? runSpeed : moveSpeed;
-        if (!BlockedAhead(speed * deltaTime))
+        float step = speed * deltaTime;
+        if (opponent != null)
+            step = Mathf.Min(step, distance - attackRadius);
+        if (!BlockedAhead(step))
         {
-            Vector3 next = transform.position + transform.forward * (speed * deltaTime);
+            Vector3 next = transform.position + transform.forward * step;
             next.y = spawnHeight;
             transform.position = next;
         }
@@ -256,15 +269,16 @@ public class EnemyCombatant : MonoBehaviour
 
     void TryStrike()
     {
-        if (hitThisSwing || player == null || dead)
+        if (hitThisSwing || player == null || dead || (BloodMoonTrial.Instance != null && BloodMoonTrial.Instance.VictoryResolved))
             return;
 
         var playerHealth = player.GetComponent<PlayerHealth>();
-        if (playerHealth == null || playerHealth.IsDead)
+        if (opponent != null ? opponent.IsDefeated || !opponent.AcceptsDamage || !CanEngage()
+            : playerHealth == null || playerHealth.IsDead)
             return;
 
         Vector3 origin = hitOrigin != null ? hitOrigin.position : ChestPosition();
-        Vector3 aim = player.transform.position + Vector3.up * aimHeight;
+        Vector3 aim = TargetPosition() + Vector3.up * aimHeight;
         Vector3 toPlayer = aim - origin;
         if (toPlayer.sqrMagnitude > (hitRadius + 0.6f) * (hitRadius + 0.6f))
             return;
@@ -284,12 +298,15 @@ public class EnemyCombatant : MonoBehaviour
             if (collider == null || collider.transform.IsChildOf(transform))
                 continue;
 
-            var hurt = collider.GetComponentInParent<PlayerHealth>();
-            if (hurt == null || hurt.IsDead)
+            if (opponent != null ? collider.GetComponentInParent<Damageable>() != opponent
+                : collider.GetComponentInParent<PlayerHealth>() != playerHealth)
                 continue;
 
             hitThisSwing = true;
-            hurt.TakeDamage(attackDamage);
+            if (opponent != null)
+                opponent.TakeDamage(attackDamage, false);
+            else
+                playerHealth.TakeDamage(attackDamage);
             return;
         }
     }
@@ -321,6 +338,9 @@ public class EnemyCombatant : MonoBehaviour
 
     bool CanEngage()
     {
+        if (opponent != null && (opponent.IsDefeated || !opponent.AcceptsDamage))
+            return false;
+
         if (player == null)
         {
             player = FindAnyObjectByType<OrayaMovement>();
@@ -339,6 +359,19 @@ public class EnemyCombatant : MonoBehaviour
             return false;
 
         return true;
+    }
+
+    Vector3 TargetPosition()
+    {
+        if (opponent == null)
+            return player.transform.position;
+        Vector3 target = opponent.transform.position;
+        if (opponentBody != null && opponentBody.enabled)
+        {
+            target.x = opponentBody.bounds.center.x;
+            target.z = opponentBody.bounds.center.z;
+        }
+        return target;
     }
 
     void Face(Vector3 worldPoint, float deltaTime, float turnScale)
@@ -409,6 +442,9 @@ public class EnemyCombatant : MonoBehaviour
         {
             Transform hitTransform = hits[i].transform;
             if (hitTransform.IsChildOf(transform))
+                continue;
+
+            if (opponent != null && hitTransform.IsChildOf(opponent.transform))
                 continue;
 
             if (hitTransform.GetComponentInParent<PlayerHealth>() != null)
